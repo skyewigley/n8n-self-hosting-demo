@@ -1,0 +1,66 @@
+# Production stack for Coolify (Docker Compose build pack).
+# Coolify fills in every SERVICE_* variable at deploy time and keeps it between deploys.
+# Only n8n gets a public URL. Everything else is reachable from inside the stack only.
+
+services:
+  n8n:
+    image: n8nio/n8n:3.6.4
+    restart: unless-stopped
+    environment:
+      - SERVICE_URL_N8N_5678
+      - N8N_EDITOR_BASE_URL=${SERVICE_URL_N8N}
+      - WEBHOOK_URL=${SERVICE_URL_N8N}
+      - N8N_PROXY_HOPS=1
+      - N8N_ENCRYPTION_KEY=${SERVICE_PASSWORD_64_ENCRYPTION}
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-Europe/London}
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=postgres
+      - DB_POSTGRESDB_DATABASE=n8n
+      - DB_POSTGRESDB_USER=${SERVICE_USER_POSTGRES}
+      - DB_POSTGRESDB_PASSWORD=${SERVICE_PASSWORD_POSTGRES}
+    volumes:
+      - n8n-data:/home/node/.n8n
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${SERVICE_USER_POSTGRES}
+      - POSTGRES_PASSWORD=${SERVICE_PASSWORD_POSTGRES}
+      - POSTGRES_DB=n8n
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./database:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d n8n"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  browser:
+    build: ./services/browser
+    restart: unless-stopped
+    init: true
+    shm_size: 1gb
+    environment:
+      - MAX_CONCURRENT_PAGES=${MAX_CONCURRENT_PAGES:-4}
+
+  demo-shop:
+    build: ./services/demo-shop
+    restart: unless-stopped
+    environment:
+      - PRODUCT_COUNT=${PRODUCT_COUNT:-5000}
+      - PRICE_CHANGE_MINUTES=${PRICE_CHANGE_MINUTES:-5}
+
+volumes:
+  n8n-data:
+  postgres-data:

@@ -14,6 +14,11 @@ from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright
 
 
+def first_line(message: str) -> str:
+    """Playwright appends a multi-line call log; the first line is the useful part."""
+    return message.splitlines()[0]
+
+
 class NavigationError(Exception):
     pass
 
@@ -57,8 +62,8 @@ class BrowserPool:
             else:
                 await page.wait_for_load_state("networkidle")
         except PlaywrightTimeout as error:
-            raise WaitTimeout(error.message) from error
+            raise WaitTimeout(first_line(error.message)) from error
         except PlaywrightError as error:
-            raise NavigationError(error.message) from error
+            raise NavigationError(first_line(error.message)) from error
 
         return response.status if response else None

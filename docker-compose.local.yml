@@ -1,0 +1,86 @@
+# Local stack. Start it with:
+#   docker compose -f docker-compose.local.yml up -d --build
+#
+# Queue mode (video 4) adds Redis and a worker:
+#   EXECUTIONS_MODE=queue docker compose -f docker-compose.local.yml --profile queue up -d --build
+
+x-n8n: &n8n
+  image: n8nio/n8n:3.6.4
+  restart: unless-stopped
+  environment:
+    DB_TYPE: postgresdb
+    DB_POSTGRESDB_HOST: postgres
+    DB_POSTGRESDB_DATABASE: n8n
+    DB_POSTGRESDB_USER: n8n
+    DB_POSTGRESDB_PASSWORD: n8n
+    N8N_ENCRYPTION_KEY: local-only-encryption-key
+    GENERIC_TIMEZONE: Europe/London
+    N8N_DIAGNOSTICS_ENABLED: "false"
+    EXECUTIONS_MODE: ${EXECUTIONS_MODE:-regular}
+    QUEUE_BULL_REDIS_HOST: redis
+    OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS: "true"
+  volumes:
+    - n8n-data:/home/node/.n8n
+    - ./workflows:/workflows:ro
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  n8n:
+    <<: *n8n
+    ports:
+      - "5678:5678"
+
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: n8n
+      POSTGRES_PASSWORD: n8n
+      POSTGRES_DB: n8n
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./database:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U n8n -d n8n"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # No ports: only containers on this network can reach it.
+  browser:
+    build: ./services/browser
+    restart: unless-stopped
+    init: true
+    shm_size: 1gb
+    environment:
+      MAX_CONCURRENT_PAGES: 4
+
+  demo-shop:
+    build: ./services/demo-shop
+    restart: unless-stopped
+    environment:
+      PRODUCT_COUNT: 5000
+      PRICE_CHANGE_MINUTES: 5
+    ports:
+      - "8080:8000"
+
+  redis:
+    image: redis:8.8.6-alpine
+    restart: unless-stopped
+    profiles: [queue]
+
+  n8n-worker:
+    <<: *n8n
+    command: worker
+    profiles: [queue]
+    depends_on:
+      - n8n
+      - redis
+
+volumes:
+  n8n-data:
+  postgres-data:

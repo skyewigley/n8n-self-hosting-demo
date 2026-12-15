@@ -1,0 +1,234 @@
+{
+  "id": "monitorPricesNve",
+  "name": "Monitor prices (naive, all in one)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "504bc92e-f67f-5d02-8928-e44edd3521a7",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://demo-shop:8000/sitemap.xml",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "0eb9d848-a2b3-5aec-89c8-a426ac381cff",
+      "name": "Get sitemap",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "1292bca4-9af4-5438-939f-9378ee41408b",
+      "name": "Parse XML",
+      "type": "n8n-nodes-base.xml",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "urlset.url",
+        "options": {}
+      },
+      "id": "11be660a-e399-504c-aea7-2edb261d84a9",
+      "name": "One item per URL",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://browser:8000/extract",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $json.loc, wait_for: \".product-name:not(:empty)\", fields: { name: \".product-name\", price: \".product-price\", stock: \".product-stock\" } }) }}",
+        "options": {}
+      },
+      "id": "3a5b32d2-400a-576a-8a3e-897d868ba60d",
+      "name": "Scrape product",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "51cdbf38-0913-51a1-8879-15067b7a4345",
+              "name": "url",
+              "value": "={{ $json.url }}",
+              "type": "string"
+            },
+            {
+              "id": "8c2aac61-0652-5124-8155-b87263ea7c43",
+              "name": "name",
+              "value": "={{ $json.data.name }}",
+              "type": "string"
+            },
+            {
+              "id": "1f86ecc8-69d7-5940-a6b5-299ddd89956d",
+              "name": "price",
+              "value": "={{ parseFloat($json.data.price.replace(/[^0-9.]/g, '')) }}",
+              "type": "number"
+            },
+            {
+              "id": "441c0d60-8435-5322-ba39-8d34d61a8753",
+              "name": "in_stock",
+              "value": "={{ $json.data.stock === 'In stock' }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ea1a7f18-92ac-58f9-8b41-114312be996b",
+      "name": "Parse fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "with product as (\n  insert into products (url, name)\n  values ($1, $2)\n  on conflict (url) do update set name = excluded.name\n  returning id\n)\ninsert into price_checks (product_id, price, in_stock)\nselect id, $3, $4 from product\nreturning product_id, price",
+        "options": {
+          "queryReplacement": "={{ [$json.url, $json.name, $json.price, $json.in_stock] }}"
+        }
+      },
+      "id": "f78a1817-0380-5491-a50d-ea0f071401fa",
+      "name": "Save price check",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1320,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "monitorDatabase1",
+          "name": "Monitor DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Don't do this\nEvery product goes through every node in one execution. n8n keeps all of it in memory until the end: 5,000 scraped pages, times every node.\n\nFine for 10 items. On a small server, this is what crashes n8n.",
+        "width": 480,
+        "height": 220
+      },
+      "id": "9b5f6651-9fb0-5941-b5d3-1a03f4a598a3",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -260
+      ]
+    }
+  ],
+  "connections": {
+    "Get sitemap": {
+      "main": [
+        [
+          {
+            "node": "Parse XML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse XML": {
+      "main": [
+        [
+          {
+            "node": "One item per URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Get sitemap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per URL": {
+      "main": [
+        [
+          {
+            "node": "Scrape product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape product": {
+      "main": [
+        [
+          {
+            "node": "Parse fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse fields": {
+      "main": [
+        [
+          {
+            "node": "Save price check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

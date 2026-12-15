@@ -1,0 +1,318 @@
+{
+  "id": "priceReportBefor",
+  "name": "Price report (before)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "496c9dbb-7016-5f32-abf7-98dbbab6d5b2",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://demo-shop:8000/sitemap.xml",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "18754bb5-4713-5b86-9f71-bc0fd95c618c",
+      "name": "Get sitemap",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "7b7f48da-80e7-5dc6-812c-1d6244834f4c",
+      "name": "Parse XML",
+      "type": "n8n-nodes-base.xml",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "urlset.url",
+        "options": {}
+      },
+      "id": "8b4d1850-fa7a-53d0-836c-58bcfa099bf4",
+      "name": "One item per URL",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "maxItems": 10
+      },
+      "id": "4a6d64d7-6977-53c5-958f-6d4c5671f188",
+      "name": "First 10",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://browser:8000/extract",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $json.loc, wait_for: \".product-name:not(:empty)\", fields: { name: \".product-name\", price: \".product-price\", stock: \".product-stock\" } }) }}",
+        "options": {}
+      },
+      "id": "c5801892-de1c-572a-aa52-ebba089d4afb",
+      "name": "Scrape product",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "81e489b9-5e01-5c5b-886d-1dbc9f22f685",
+              "name": "url",
+              "value": "={{ $json.url }}",
+              "type": "string"
+            },
+            {
+              "id": "d0545560-16b9-5494-9a3b-52c170b30b5a",
+              "name": "name",
+              "value": "={{ $json.data.name }}",
+              "type": "string"
+            },
+            {
+              "id": "d345b6d6-f82f-57a0-8e91-f8085114f77f",
+              "name": "price",
+              "value": "={{ parseFloat($json.data.price.replace(/[^0-9.]/g, '')) }}",
+              "type": "number"
+            },
+            {
+              "id": "78fbe277-7141-53ef-993b-22dc9811a901",
+              "name": "in_stock",
+              "value": "={{ $json.data.stock === 'In stock' }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "03230ed6-0d23-5766-8de9-8fc25a13aa21",
+      "name": "Parse fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "with product as (\n  insert into products (url, name)\n  values ($1, $2)\n  on conflict (url) do update set name = excluded.name\n  returning id\n)\ninsert into price_checks (product_id, price, in_stock)\nselect id, $3, $4 from product\nreturning product_id, price",
+        "options": {
+          "queryReplacement": "={{ [$json.url, $json.name, $json.price, $json.in_stock] }}"
+        }
+      },
+      "id": "ad7a18ec-faa7-56fc-af70-528b66b6e1ca",
+      "name": "Save price check",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1540,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "monitorDatabase1",
+          "name": "Monitor DB"
+        }
+      },
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "delete from price_checks where checked_at < now() - interval '30 days'",
+        "options": {}
+      },
+      "id": "f02108dd-0475-59e2-91e3-3bcbfb29031b",
+      "name": "Delete old checks",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        260
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "monitorDatabase1",
+          "name": "Monitor DB"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select p.name, previous.price as previous_price, latest.price as current_price\nfrom products p\ncross join lateral (\n  select price from price_checks\n  where product_id = p.id\n  order by checked_at desc\n  limit 1\n) latest\ncross join lateral (\n  select price from price_checks\n  where product_id = p.id\n  order by checked_at desc\n  offset 1 limit 1\n) previous\nwhere latest.price <> previous.price\norder by p.name",
+        "options": {}
+      },
+      "id": "16fcd5c9-7ac8-5196-8ffd-8648f89c69e5",
+      "name": "Report price changes",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        2000,
+        100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "monitorDatabase1",
+          "name": "Monitor DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## The problem\nThe report runs once **per item** (10 times), and may run before the cleanup branch has finished.\n\nEvery scraped item is also carried into a node that doesn't need it.",
+        "width": 440,
+        "height": 220
+      },
+      "id": "b100e667-dd12-5490-a95e-e26559409cf0",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        -260
+      ]
+    }
+  ],
+  "connections": {
+    "Get sitemap": {
+      "main": [
+        [
+          {
+            "node": "Parse XML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse XML": {
+      "main": [
+        [
+          {
+            "node": "One item per URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per URL": {
+      "main": [
+        [
+          {
+            "node": "First 10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Get sitemap",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Delete old checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First 10": {
+      "main": [
+        [
+          {
+            "node": "Scrape product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape product": {
+      "main": [
+        [
+          {
+            "node": "Parse fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse fields": {
+      "main": [
+        [
+          {
+            "node": "Save price check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save price check": {
+      "main": [
+        [
+          {
+            "node": "Report price changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

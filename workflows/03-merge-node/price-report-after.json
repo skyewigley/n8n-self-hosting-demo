@@ -1,0 +1,354 @@
+{
+  "id": "priceReportAfter",
+  "name": "Price report (after: Merge with empty output)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "156d2fb5-fc64-5e27-bebe-80ce510900fd",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://demo-shop:8000/sitemap.xml",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "b447bc1d-84ee-51d9-8cde-757f4bbeed4f",
+      "name": "Get sitemap",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "61296902-fe12-5b88-a9a3-0086c1b1a658",
+      "name": "Parse XML",
+      "type": "n8n-nodes-base.xml",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "urlset.url",
+        "options": {}
+      },
+      "id": "b94d96d0-cf09-51b2-aebc-70da7f2f6b5f",
+      "name": "One item per URL",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "maxItems": 10
+      },
+      "id": "a994195f-2f62-5236-b96a-42a4ef7d189e",
+      "name": "First 10",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://browser:8000/extract",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $json.loc, wait_for: \".product-name:not(:empty)\", fields: { name: \".product-name\", price: \".product-price\", stock: \".product-stock\" } }) }}",
+        "options": {}
+      },
+      "id": "64c886d2-abe3-5d2d-b8ae-e534f1bbd6a0",
+      "name": "Scrape product",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9930e10b-c0d0-591b-b3fa-9214839d6f36",
+              "name": "url",
+              "value": "={{ $json.url }}",
+              "type": "string"
+            },
+            {
+              "id": "903f8f86-3ca1-5d77-8a29-cf9a343eef82",
+              "name": "name",
+              "value": "={{ $json.data.name }}",
+              "type": "string"
+            },
+            {
+              "id": "310a57d1-a0a8-53ce-ba6a-dc964375e2ba",
+              "name": "price",
+              "value": "={{ parseFloat($json.data.price.replace(/[^0-9.]/g, '')) }}",
+              "type": "number"
+            },
+            {
+              "id": "abfb4b16-829c-5ea5-b39c-57fc4d9c2e0e",
+              "name": "in_stock",
+              "value": "={{ $json.data.stock === 'In stock' }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "16ca4192-ea8b-563f-8417-4bebe2765344",
+      "name": "Parse fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "with product as (\n  insert into products (url, name)\n  values ($1, $2)\n  on conflict (url) do update set name = excluded.name\n  returning id\n)\ninsert into price_checks (product_id, price, in_stock)\nselect id, $3, $4 from product\nreturning product_id, price",
+        "options": {
+          "queryReplacement": "={{ [$json.url, $json.name, $json.price, $json.in_stock] }}"
+        }
+      },
+      "id": "e2e290c3-57a7-5e06-863c-37e8cebfb75b",
+      "name": "Save price check",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1540,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "monitorDatabase1",
+          "name": "Monitor DB"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "delete from price_checks where checked_at < now() - interval '30 days'",
+        "options": {}
+      },
+      "id": "3ff2e29c-7b24-5c11-a211-9f0346b22e13",
+      "name": "Delete old checks",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        260
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "monitorDatabase1",
+          "name": "Monitor DB"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select p.name, previous.price as previous_price, latest.price as current_price\nfrom products p\ncross join lateral (\n  select price from price_checks\n  where product_id = p.id\n  order by checked_at desc\n  limit 1\n) latest\ncross join lateral (\n  select price from price_checks\n  where product_id = p.id\n  order by checked_at desc\n  offset 1 limit 1\n) previous\nwhere latest.price <> previous.price\norder by p.name",
+        "options": {}
+      },
+      "id": "64f4998c-ee56-5ecc-a6e0-b20a2e6099b9",
+      "name": "Report price changes",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        2000,
+        100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "monitorDatabase1",
+          "name": "Monitor DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "chooseBranch",
+        "output": "empty"
+      },
+      "id": "0c8c6a18-d5cc-5109-a6f2-4f62ca3063b4",
+      "name": "Wait for both",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1780,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Merge: one empty item\n**Wait for both** only continues once saving *and* cleanup are done, then sends on a single empty item.\n\nSo the report runs exactly once, after everything else, and none of the scraped data is carried into it.",
+        "width": 440,
+        "height": 240
+      },
+      "id": "f35436ea-647d-5412-9a6f-b2a29a9d1f41",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        -260
+      ]
+    }
+  ],
+  "connections": {
+    "Get sitemap": {
+      "main": [
+        [
+          {
+            "node": "Parse XML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse XML": {
+      "main": [
+        [
+          {
+            "node": "One item per URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per URL": {
+      "main": [
+        [
+          {
+            "node": "First 10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Get sitemap",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Delete old checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First 10": {
+      "main": [
+        [
+          {
+            "node": "Scrape product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape product": {
+      "main": [
+        [
+          {
+            "node": "Parse fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse fields": {
+      "main": [
+        [
+          {
+            "node": "Save price check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save price check": {
+      "main": [
+        [
+          {
+            "node": "Wait for both",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete old checks": {
+      "main": [
+        [
+          {
+            "node": "Wait for both",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Wait for both": {
+      "main": [
+        [
+          {
+            "node": "Report price changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

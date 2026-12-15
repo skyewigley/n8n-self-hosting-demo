@@ -1,0 +1,193 @@
+{
+  "id": "checkProductBtch",
+  "name": "Check product batch",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "002e6471-9f7a-5b82-9936-7475cb581a58",
+      "name": "When called by another workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://browser:8000/extract",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $json.url, wait_for: \".product-name:not(:empty)\", fields: { name: \".product-name\", price: \".product-price\", stock: \".product-stock\" } }) }}",
+        "options": {}
+      },
+      "id": "0cc4e8d6-6376-5471-836f-456e1284fb45",
+      "name": "Scrape product",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a94f0271-dc3a-5a2d-aca3-8d8c72c743e4",
+              "name": "product_id",
+              "value": "={{ $('When called by another workflow').item.json.id }}",
+              "type": "number"
+            },
+            {
+              "id": "a1118966-a0f8-5eb0-b24e-7be3c5acfee3",
+              "name": "name",
+              "value": "={{ $json.data.name }}",
+              "type": "string"
+            },
+            {
+              "id": "7625fc9c-124c-57bb-bf01-89886b365230",
+              "name": "price",
+              "value": "={{ parseFloat($json.data.price.replace(/[^0-9.]/g, '')) }}",
+              "type": "number"
+            },
+            {
+              "id": "ecc3202e-2854-5328-a79e-389d8e9efb6f",
+              "name": "in_stock",
+              "value": "={{ $json.data.stock === 'In stock' }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "db792fd1-cb06-5acb-8f36-ae982a754602",
+      "name": "Parse fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into price_checks (product_id, price, in_stock) values ($1, $2, $3);\nupdate products set name = $4 where id = $1 and name is distinct from $4",
+        "options": {
+          "queryReplacement": "={{ [$json.product_id, $json.price, $json.in_stock, $json.name] }}"
+        }
+      },
+      "id": "3aa99d45-3b18-5b88-8561-97421ecde939",
+      "name": "Save price check",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        660,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "monitorDatabase1",
+          "name": "Monitor DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "694b0d4f-0efe-515d-b6d5-2f411d12cbf9",
+              "name": "checked",
+              "value": "={{ $('Parse fields').all().length }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c06c671d-0b9a-5365-92c0-199102a0ee59",
+      "name": "Return count only",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "content": "## One goal: check a batch of products\nEverything scraped here stays here. When this workflow finishes, its memory is freed and the caller only gets `{ checked: 50 }` back.",
+        "width": 460,
+        "height": 180
+      },
+      "id": "e795366c-2ec9-59b4-b697-db2e3b803bff",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -220
+      ]
+    }
+  ],
+  "connections": {
+    "When called by another workflow": {
+      "main": [
+        [
+          {
+            "node": "Scrape product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape product": {
+      "main": [
+        [
+          {
+            "node": "Parse fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse fields": {
+      "main": [
+        [
+          {
+            "node": "Save price check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save price check": {
+      "main": [
+        [
+          {
+            "node": "Return count only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

@@ -1,0 +1,173 @@
+{
+  "id": "savePriceCheck01",
+  "name": "Save a price check",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "b045c092-c47b-545c-a0db-ae747e269763",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "396189be-d221-5166-8496-453f4a776ed3",
+              "name": "loc",
+              "value": "http://demo-shop:8000/products/42",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "96c38313-9f49-5be8-8632-6fa4d1739280",
+      "name": "Product",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://browser:8000/extract",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $json.loc, wait_for: \".product-name:not(:empty)\", fields: { name: \".product-name\", price: \".product-price\", stock: \".product-stock\" } }) }}",
+        "options": {}
+      },
+      "id": "1cbfb13c-c3ff-52a8-8331-140b831836e5",
+      "name": "Scrape product",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "54d30617-2b75-5e5f-8833-66721c40a650",
+              "name": "url",
+              "value": "={{ $json.url }}",
+              "type": "string"
+            },
+            {
+              "id": "b29f909f-5c12-5815-a427-9f9166eb569e",
+              "name": "name",
+              "value": "={{ $json.data.name }}",
+              "type": "string"
+            },
+            {
+              "id": "a4730072-1b80-515d-a0e0-387e7be72b8f",
+              "name": "price",
+              "value": "={{ parseFloat($json.data.price.replace(/[^0-9.]/g, '')) }}",
+              "type": "number"
+            },
+            {
+              "id": "799748ba-4010-56fb-8a66-2b357a743e6a",
+              "name": "in_stock",
+              "value": "={{ $json.data.stock === 'In stock' }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "71d760e5-e061-58b3-b72d-28263513a9dc",
+      "name": "Parse fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "with product as (\n  insert into products (url, name)\n  values ($1, $2)\n  on conflict (url) do update set name = excluded.name\n  returning id\n)\ninsert into price_checks (product_id, price, in_stock)\nselect id, $3, $4 from product\nreturning product_id, price",
+        "options": {
+          "queryReplacement": "={{ [$json.url, $json.name, $json.price, $json.in_stock] }}"
+        }
+      },
+      "id": "48b22aaa-fcfc-59d4-848e-ffd4e92865e5",
+      "name": "Save price check",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "monitorDatabase1",
+          "name": "Monitor DB"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product": {
+      "main": [
+        [
+          {
+            "node": "Scrape product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape product": {
+      "main": [
+        [
+          {
+            "node": "Parse fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse fields": {
+      "main": [
+        [
+          {
+            "node": "Save price check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

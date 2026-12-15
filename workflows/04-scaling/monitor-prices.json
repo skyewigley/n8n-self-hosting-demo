@@ -1,0 +1,220 @@
+{
+  "id": "monitorPrices001",
+  "name": "Monitor prices",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "91ccc9c6-55be-52a3-b00e-6e824502bb97",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "discoverProducts",
+          "mode": "list",
+          "cachedResultName": "Discover products"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "a1e8881c-3695-5617-b9fd-35fb030f5940",
+      "name": "Discover products",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select id, url from products order by id",
+        "options": {}
+      },
+      "id": "05903b15-3300-597f-b366-bbd691462155",
+      "name": "Get products",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "monitorDatabase1",
+          "name": "Monitor DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "batchSize": 50,
+        "options": {}
+      },
+      "id": "1a88c5dd-fe2b-5729-b599-36bde6d97708",
+      "name": "Loop over batches",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "checkProductBtch",
+          "mode": "list",
+          "cachedResultName": "Check product batch"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "32109801-5233-59a3-a423-229c420b8b15",
+      "name": "Check batch",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        900,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0da8c09-119d-524f-984e-bc71b78cef04",
+              "name": "checked",
+              "value": "={{ $input.all().reduce((sum, item) => sum + item.json.checked, 0) }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a09265ce-3cd8-5840-8f09-4b811276a76a",
+      "name": "Total checked",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        -120
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "content": "## The orchestrator\nThis workflow only decides *what* happens and in which order. Each goal lives in its own workflow.\n\nBatches of 50 go to **Check product batch** one at a time, and only a count comes back, so memory stays flat no matter how many products there are.",
+        "width": 520,
+        "height": 220
+      },
+      "id": "895435d9-d5ea-5da4-81ce-93c02bab1591",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -380
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Discover products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discover products": {
+      "main": [
+        [
+          {
+            "node": "Get products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get products": {
+      "main": [
+        [
+          {
+            "node": "Loop over batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop over batches": {
+      "main": [
+        [
+          {
+            "node": "Total checked",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check batch": {
+      "main": [
+        [
+          {
+            "node": "Loop over batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

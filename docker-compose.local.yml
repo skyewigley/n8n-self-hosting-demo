@@ -63,8 +63,8 @@ services:
     build: ./services/demo-shop
     restart: unless-stopped
     environment:
-      PRODUCT_COUNT: 5000
-      PRICE_CHANGE_MINUTES: 5
+      PRODUCT_COUNT: ${PRODUCT_COUNT:-5000}
+      PRICE_CHANGE_MINUTES: ${PRICE_CHANGE_MINUTES:-5}
     ports:
       - "8080:8000"
 

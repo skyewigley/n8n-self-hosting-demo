@@ -1,0 +1,130 @@
+{
+  "id": "httpVsBrowser001",
+  "name": "HTTP Request vs headless browser",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "b7124a08-c760-5fe5-846b-af78e38f0e05",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://demo-shop:8000/products/1",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "2c14a75a-a307-51df-94c4-4dc850536cbd",
+      "name": "Plain HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "name",
+              "cssSelector": ".product-name"
+            },
+            {
+              "key": "price",
+              "cssSelector": ".product-price"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b48d16bd-3d44-53bd-bf99-b35ec3b8d29f",
+      "name": "Read product name",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        460,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://browser:8000/extract",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"url\": \"http://demo-shop:8000/products/1\",\n  \"wait_for\": \".product-name:not(:empty)\",\n  \"fields\": {\n    \"name\": \".product-name\",\n    \"price\": \".product-price\"\n  }\n}",
+        "options": {}
+      },
+      "id": "c2a77911-fb3f-58e9-9fa7-1abb9cf3d69a",
+      "name": "Headless browser",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Same page, two requests\nThe top branch gets the raw HTML: the product page is an empty shell, filled in later by JavaScript.\n\nThe bottom branch asks our own browser service (`http://browser:8000`) to load the page like a real browser first.",
+        "width": 520,
+        "height": 220
+      },
+      "id": "47201e73-cc89-558e-9c16-ce8824cb2ad9",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -260
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Plain HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Headless browser",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plain HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Read product name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

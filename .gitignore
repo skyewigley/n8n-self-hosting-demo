@@ -7,6 +7,7 @@
 .idea/
 .vscode/
 .claude/
+.superpowers/
 *.swp
 .DS_Store
 Thumbs.db
@@ -25,4 +26,3 @@ docs/
 # Local data
 data/
 *.log
-.superpowers/

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo Shop</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+</head>
+<body class="bg-stone-50 text-stone-900 antialiased">
+  <main class="mx-auto max-w-5xl px-6 py-16">
+    <h1 class="text-3xl font-semibold tracking-tight">Demo Shop</h1>
+    <p class="mt-2 text-stone-500">Every product on this page is loaded with JavaScript.</p>
+
+    <ul id="product-list" class="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3"></ul>
+
+    <nav class="mt-16 flex items-center justify-between text-sm">
+      <a id="previous-page" class="text-stone-500 hover:text-stone-900">&larr; Previous</a>
+      <span id="page-info" class="text-stone-400"></span>
+      <a id="next-page" class="text-stone-500 hover:text-stone-900">Next &rarr;</a>
+    </nav>
+  </main>
+  <script src="/static/shop.js"></script>
+  <script>renderProductList()</script>
+</body>
+</html>

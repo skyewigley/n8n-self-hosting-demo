@@ -1,6 +1,7 @@
 # Production stack for Coolify (Docker Compose build pack).
 # Coolify fills in every SERVICE_* variable at deploy time and keeps it between deploys.
-# Only n8n gets a public URL. Everything else is reachable from inside the stack only.
+# n8n and the demo shop get public URLs. The shop plays a competitor's real website.
+# The browser and Postgres have none: only services inside the stack can reach them.
 
 services:
   n8n:
@@ -57,6 +58,7 @@ services:
     build: ./services/demo-shop
     restart: unless-stopped
     environment:
+      - SERVICE_URL_DEMOSHOP_8000
       - PRODUCT_COUNT=${PRODUCT_COUNT:-5000}
       - PRICE_CHANGE_MINUTES=${PRICE_CHANGE_MINUTES:-5}
 

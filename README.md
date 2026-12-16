@@ -21,7 +21,7 @@ the prices in Postgres and reports what changed. The interesting part is *how*:
 | `n8n`       | The workflows                                             | http://localhost:5678   |
 | `postgres`  | n8n's own data, plus the `monitor` database for prices    | localhost:5432          |
 | `browser`   | FastAPI + Playwright: renders pages like a real browser   | **inside the stack only** |
-| `demo-shop` | A fake shop whose pages are filled in by JavaScript       | http://localhost:8080   |
+| `demo-shop` | A fake shop whose pages are filled in by JavaScript       | http://localhost:8080 (public URL in production) |
 
 The browser service has no published port. Only containers on the same Docker
 network can call it, at `http://browser:8000`.
@@ -100,8 +100,9 @@ EXECUTIONS_MODE=queue docker compose -f docker-compose.local.yml --profile queue
 
 `docker-compose.yml` is the production version. In Coolify, create a resource
 from this repository using the Docker Compose build pack. Coolify generates the
-database password and encryption key, and gives n8n its public URL. Nothing
-else is exposed.
+database password and encryption key, and gives n8n and the demo shop their
+public URLs. The shop stands in for a competitor's real website, so anyone can
+open it. The browser and Postgres stay private.
 
 After the first deploy, add a Postgres credential in n8n named **Monitor DB**
 (host `postgres`, database `monitor`, user and password from Coolify's

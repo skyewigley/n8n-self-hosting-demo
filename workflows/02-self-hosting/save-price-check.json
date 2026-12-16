@@ -21,7 +21,7 @@
             {
               "id": "396189be-d221-5166-8496-453f4a776ed3",
               "name": "loc",
-              "value": "http://demo-shop:8000/products/42",
+              "value": "https://shop.skyewigley.online/products/42",
               "type": "string"
             }
           ]

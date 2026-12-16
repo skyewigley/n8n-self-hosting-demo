@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -39,10 +41,17 @@ def test_product_page_is_an_empty_shell(client):
 
 
 def test_static_files_are_revalidated(client):
-    # Cloudflare otherwise caches shop.js for hours and serves it with a newer page.
+    # Otherwise Cloudflare's edge keeps serving an old shop.js for hours after a deploy.
     response = client.get("/static/shop.js")
 
     assert response.headers["cache-control"] == "no-cache"
+
+
+def test_pages_load_the_script_by_content_hash(client):
+    html = client.get("/products").text
+
+    assert "{shop_js_version}" not in html
+    assert re.search(r'src="/static/shop\.js\?v=[0-9a-f]{12}"', html)
 
 
 def test_sitemap_lists_every_product(client):

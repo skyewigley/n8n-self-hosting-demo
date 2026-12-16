@@ -18,7 +18,7 @@
     },
     {
       "parameters": {
-        "url": "http://demo-shop:8000/sitemap.xml",
+        "url": "https://shop.skyewigley.online/sitemap.xml",
         "options": {
           "response": {
             "response": {

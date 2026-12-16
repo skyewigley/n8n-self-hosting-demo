@@ -20,7 +20,7 @@
         "url": "http://browser:8000/screenshot",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"url\": \"http://demo-shop:8000/products/7\",\n  \"wait_for\": \".product-name:not(:empty)\",\n  \"full_page\": true\n}",
+        "jsonBody": "={\n  \"url\": \"https://shop.skyewigley.online/products/7\",\n  \"wait_for\": \".product-name:not(:empty)\",\n  \"full_page\": true\n}",
         "options": {
           "response": {
             "response": {

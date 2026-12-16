@@ -1,10 +1,11 @@
+import hashlib
 import os
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.catalog import Catalog
@@ -12,14 +13,26 @@ from app.catalog import Catalog
 STATIC_DIR = Path(__file__).parent / "static"
 
 
+def load_page(name: str) -> str:
+    """Stamp the script URL with a hash of shop.js, so a changed script gets a new URL.
+
+    Cloudflare tells browsers to cache static files for hours whatever the origin
+    says; a new URL is the only thing that makes them fetch the new script.
+    """
+    version = hashlib.sha256((STATIC_DIR / "shop.js").read_bytes()).hexdigest()[:12]
+    return (STATIC_DIR / name).read_text(encoding="utf-8").replace("{shop_js_version}", version)
+
+
 def create_app(size: int, price_change_minutes: int) -> FastAPI:
     catalog = Catalog(size=size, price_change_minutes=price_change_minutes)
+    products_html = load_page("products.html")
+    product_html = load_page("product.html")
     app = FastAPI(title="Demo Shop")
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.middleware("http")
     async def revalidate_static_files(request: Request, call_next):
-        # Without this, Cloudflare caches shop.js for hours and pairs it with newer HTML.
+        # Makes Cloudflare's edge check the origin for a newer file on every request.
         response = await call_next(request)
         if request.url.path.startswith("/static/"):
             response.headers["Cache-Control"] = "no-cache"
@@ -52,12 +65,12 @@ def create_app(size: int, price_change_minutes: int) -> FastAPI:
     @app.get("/")
     @app.get("/products")
     def products_page():
-        return FileResponse(STATIC_DIR / "products.html")
+        return HTMLResponse(products_html)
 
     @app.get("/products/{product_id}")
     def product_page(product_id: int):
         find_product(product_id)
-        return FileResponse(STATIC_DIR / "product.html")
+        return HTMLResponse(product_html)
 
     @app.get("/sitemap.xml")
     def sitemap(request: Request):

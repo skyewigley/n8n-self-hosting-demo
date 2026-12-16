@@ -26,6 +26,10 @@ the prices in Postgres and reports what changed. The interesting part is *how*:
 The browser service has no published port. Only containers on the same Docker
 network can call it, at `http://browser:8000`.
 
+The workflows scrape the live shop at https://shop.skyewigley.online, not the
+local `demo-shop` container, so they behave like scraping a real competitor.
+The local shop is for working on the shop itself.
+
 ## Getting started
 
 You need Docker.

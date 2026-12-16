@@ -6,19 +6,67 @@
   <title>Demo Shop</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 </head>
-<body class="bg-stone-50 text-stone-900 antialiased">
-  <main class="mx-auto max-w-5xl px-6 py-16">
-    <h1 class="text-3xl font-semibold tracking-tight">Demo Shop</h1>
-    <p class="mt-2 text-stone-500">Every product on this page is loaded with JavaScript.</p>
+<body class="flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased">
+  <div class="bg-stone-900 px-6 py-2 text-center text-xs text-stone-300">
+    Free shipping on orders over €50 · 30-day returns
+  </div>
 
-    <ul id="product-list" class="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3"></ul>
+  <header class="border-b border-stone-200 bg-white">
+    <div class="mx-auto flex max-w-6xl items-center gap-8 px-6 py-4">
+      <a href="/products" class="flex items-center gap-2 text-lg font-semibold tracking-tight">
+        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm text-white">D</span>
+        Demo Shop
+      </a>
+      <div class="hidden flex-1 md:block">
+        <input type="search" placeholder="Search headphones, monitors, lamps…" class="w-full max-w-md rounded-full border border-stone-200 bg-stone-50 px-4 py-2 text-sm outline-none focus:border-indigo-300 focus:bg-white">
+      </div>
+      <nav class="ml-auto flex items-center gap-5 text-sm text-stone-600">
+        <a href="/products" class="hover:text-stone-900">Shop</a>
+        <span class="relative">
+          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
+          <span class="absolute -right-2 -top-2 flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-medium text-white">0</span>
+        </span>
+      </nav>
+    </div>
+  </header>
+
+  <main class="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
+    <section class="overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-500 px-8 py-12 text-white sm:px-12 sm:py-16">
+      <p class="text-sm font-medium uppercase tracking-widest text-indigo-200">Winter desk sale</p>
+      <h1 class="mt-3 max-w-xl text-4xl font-semibold tracking-tight sm:text-5xl">Gear for a better desk setup</h1>
+      <p class="mt-4 max-w-lg text-indigo-100">Headphones, keyboards, monitors and more. Prices move every few minutes, so keep an eye out for a deal.</p>
+    </section>
+
+    <section class="mt-10 grid grid-cols-3 gap-4 sm:grid-cols-6">
+      <div class="rounded-2xl bg-violet-100 px-3 py-4 text-center text-sm font-medium text-violet-700">Headphones</div>
+      <div class="rounded-2xl bg-sky-100 px-3 py-4 text-center text-sm font-medium text-sky-700">Keyboards</div>
+      <div class="rounded-2xl bg-indigo-100 px-3 py-4 text-center text-sm font-medium text-indigo-700">Monitors</div>
+      <div class="rounded-2xl bg-emerald-100 px-3 py-4 text-center text-sm font-medium text-emerald-700">Webcams</div>
+      <div class="rounded-2xl bg-rose-100 px-3 py-4 text-center text-sm font-medium text-rose-700">Microphones</div>
+      <div class="rounded-2xl bg-amber-100 px-3 py-4 text-center text-sm font-medium text-amber-700">Desk Lamps</div>
+    </section>
+
+    <div class="mt-16 flex items-end justify-between">
+      <h2 class="text-2xl font-semibold tracking-tight">All products</h2>
+      <p id="result-count" class="text-sm text-stone-500"></p>
+    </div>
+
+    <ul id="product-list" class="mt-8 grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4"></ul>
 
     <nav class="mt-16 flex items-center justify-between text-sm">
-      <a id="previous-page" class="text-stone-500 hover:text-stone-900">&larr; Previous</a>
+      <a id="previous-page" class="rounded-full border border-stone-200 bg-white px-4 py-2 text-stone-600 hover:border-stone-300 hover:text-stone-900">&larr; Previous</a>
       <span id="page-info" class="text-stone-400"></span>
-      <a id="next-page" class="text-stone-500 hover:text-stone-900">Next &rarr;</a>
+      <a id="next-page" class="rounded-full border border-stone-200 bg-white px-4 py-2 text-stone-600 hover:border-stone-300 hover:text-stone-900">Next &rarr;</a>
     </nav>
   </main>
+
+  <footer class="mt-24 border-t border-stone-200 bg-white">
+    <div class="mx-auto flex max-w-6xl flex-col gap-2 px-6 py-8 text-sm text-stone-400 sm:flex-row sm:justify-between">
+      <p>© Demo Shop. A fake store for scraping demos.</p>
+      <p>Prices and stock change every few minutes.</p>
+    </div>
+  </footer>
+
   <script src="/static/shop.js"></script>
   <script>renderProductList()</script>
 </body>

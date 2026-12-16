@@ -17,6 +17,14 @@ def create_app(size: int, price_change_minutes: int) -> FastAPI:
     app = FastAPI(title="Demo Shop")
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+    @app.middleware("http")
+    async def revalidate_static_files(request: Request, call_next):
+        # Without this, Cloudflare caches shop.js for hours and pairs it with newer HTML.
+        response = await call_next(request)
+        if request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
     def find_product(product_id: int):
         product = catalog.get(product_id, datetime.now(timezone.utc))
         if product is None:

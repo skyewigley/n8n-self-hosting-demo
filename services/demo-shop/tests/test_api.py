@@ -38,6 +38,13 @@ def test_product_page_is_an_empty_shell(client):
     assert name not in html
 
 
+def test_static_files_are_revalidated(client):
+    # Cloudflare otherwise caches shop.js for hours and serves it with a newer page.
+    response = client.get("/static/shop.js")
+
+    assert response.headers["cache-control"] == "no-cache"
+
+
 def test_sitemap_lists_every_product(client):
     response = client.get("/sitemap.xml")
 
